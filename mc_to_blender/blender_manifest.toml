@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+id = "mc_to_blender"
+version = "0.7.0"
+name = "MC to Blender"
+tagline = "Import Minecraft Java worlds, including modded ones, as meshes"
+maintainer = "Vinomakon"
+type = "add-on"
+tags = ["Import-Export", "Mesh"]
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Download the map window's parts, only after you press its button"
+files = "Read Minecraft worlds, mods and packs, and save OBJ files"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.pyc", ".DS_Store"]
