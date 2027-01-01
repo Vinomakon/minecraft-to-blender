@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SOURCE, DIST = os.path.join(HERE, "mc_to_blender"), os.path.join(HERE, "dist")
+SOURCE, DIST = os.path.join(HERE, "chunkport"), os.path.join(HERE, "dist")
 RELEASE = os.path.join(DIST, "release")
 MAC = "/Applications/Blender.app/Contents/MacOS/Blender"
 

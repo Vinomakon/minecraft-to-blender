@@ -1,8 +1,8 @@
 schema_version = "1.0.0"
-id = "mc_to_blender"
-version = "0.7.2"
-name = "MC to Blender"
-tagline = "Import Minecraft Java worlds, including modded ones, as meshes"
+id = "chunkport"
+version = "0.8.0"
+name = "Chunkport"
+tagline = "Import Minecraft worlds as meshes"
 maintainer = "Vinomakon"
 type = "add-on"
 tags = ["Import-Export", "Mesh"]

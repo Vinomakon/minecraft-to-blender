@@ -22,7 +22,7 @@ from sheet import Sheet
 from workers import Exporter, MapWorker, PreviewWorker
 from worlds import WorldButton, WorldWindow
 
-TITLE = "MC to Blender"
+TITLE = "Chunkport"
 EXACT = 200_000         # columns up to which the 3D view shows every block
 BOTH = 1040             # window width from which map and 3D view fit side by side
 
@@ -52,7 +52,7 @@ class Window(QWidget):
         self.setStyleSheet(style.SHEET)
         self.setMinimumSize(800, 540)
         self.resize(1280, 800)
-        self.store = QSettings("mc_to_blender", "app")
+        self.store = QSettings("mc_to_blender", "app")      # the old name, or the window would forget its size
         self.info = self.export_job = self.saved = None
         self.mapper = self.builder = self.world_map = None
         self.old_workers = []

@@ -9,7 +9,7 @@ from unittest import mock
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "mc_to_blender"), HERE]
+sys.path[:0] = [os.path.join(HERE, "..", "chunkport"), HERE]
 
 import make_world as mw                                             # noqa: E402
 from core import detect, light, special, testworlds                 # noqa: E402
@@ -53,6 +53,22 @@ class Worlds(Case):
         super().setUp()
         self.root = os.path.join(self.tmp, "Test worlds")
         self.made = testworlds.make(self.root, "26.3", self.jar())
+
+    def test_old_name_keeps_folders(self):
+        """Up to 0.7.2 the add-on was called "MC to Blender"."""
+        base = os.path.join(self.tmp, "base")
+        old, new = os.path.join(base, "MC to Blender"), os.path.join(base, "Chunkport")
+        self.assertEqual(detect.own_folder(base), new)
+        os.makedirs(old)
+        self.assertEqual(detect.own_folder(base), old)
+        os.makedirs(new)
+        self.assertEqual(detect.own_folder(base), new)
+        folder = next(p for p in self.made if p.endswith("Lighting Test"))
+        former = os.path.join(self.root, "MC to Blender - Lighting Test")
+        os.rename(folder, former)
+        testworlds.make(self.root, "26.3", self.jar())
+        self.assertTrue(os.path.isfile(os.path.join(folder, "level.dat")))
+        self.assertFalse(os.path.exists(former))
 
     def test_all_can_be_read(self):
         self.assertEqual(len(self.made), 5)

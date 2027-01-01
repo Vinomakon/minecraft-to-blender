@@ -1,4 +1,6 @@
-# MC to Blender
+# Chunkport
+
+*Import Minecraft worlds as meshes*
 
 Brings Minecraft Java worlds into Blender, with their real shapes, textures and light. Modded worlds work too. You choose the area on a map and see in 3D what you will get.
 
@@ -30,7 +32,7 @@ Worlds are only read, never changed.
 
 ## Install the add-on
 
-1. Download `mc_to_blender-….zip` from the [releases](../../releases). Do not unpack it.
+1. Download `chunkport-….zip` from the [releases](../../releases). Do not unpack it.
 2. In Blender: Edit > Preferences > Get Extensions > arrow menu at the top right > Install from Disk.
 3. In the 3D Viewport press N and open the **Minecraft** tab.
 4. Press **Choose on Map**. Choose a world, an area, the height and the options, then press **Import into Blender**.
@@ -41,11 +43,11 @@ The first time, the button reads "Download and Set Up the Map". It gets PySide6 
 
 Blender can look for new versions itself and install them. This works from the first release that has an `index.json` among its files, and only while this project is public.
 
-1. If you installed the add-on from a zip, uninstall it first: Preferences > Add-ons > MC to Blender > Uninstall. Your settings and the map window's files stay. Otherwise you would have it twice.
+1. If you installed the add-on from a zip, uninstall it first: Preferences > Add-ons > Chunkport > Uninstall. Your settings and the map window's files stay. Otherwise you would have it twice. Up to version 0.7.2 it was called "MC to Blender"; uninstall that one too.
 2. Preferences > Get Extensions > Repositories (top right) > **+** > Add Remote Repository.
 3. URL: `https://github.com/Vinomakon/minecraft-to-blender/releases/latest/download/index.json`
 4. Tick **Check for Updates on Startup** and press Create. Blender needs "Allow Online Access" for this (Preferences > System).
-5. Search for "MC to Blender" under Get Extensions and press Install.
+5. Search for "Chunkport" under Get Extensions and press Install.
 
 When there is a new version, Blender shows it under Get Extensions with an **Update** button. Restart Blender afterwards.
 
@@ -67,7 +69,7 @@ It is the same in the app and in Blender. Only the orange button differs.
 - **3D view:** exactly what you will get. Above 200,000 columns or about 3.5 million faces it becomes a simplified ground.
 - **Options and packs:** resource packs and their order, single mods, water, small blocks such as plants, light and sky, texture size, zero point, one or several objects, and the game version. Kept for each world.
 
-The settings are kept in `~/Library/Application Support/MC to Blender` (Mac) or `%LOCALAPPDATA%\MC to Blender` (Windows).
+The settings are kept in `~/Library/Application Support/Chunkport` (Mac) or `%LOCALAPPDATA%\Chunkport` (Windows). If you used a version before 0.8.0, the folder is still called `MC to Blender`.
 
 ## Light and time of day
 
@@ -129,7 +131,7 @@ Ideas for later are in [TODO.md](TODO.md).
 | Command | Does |
 | --- | --- |
 | `python3 -m unittest discover tests` | runs the tests (needs numpy) |
-| `blender --command extension build --source-dir mc_to_blender --output-dir dist` | builds the add-on's zip |
+| `blender --command extension build --source-dir chunkport --output-dir dist` | builds the add-on's zip |
 | `python3 make_release.py` | builds the zip and the `index.json` for a release, in `dist/release` |
 
 For a release: raise the version in `blender_manifest.toml`, run `make_release.py`, and attach **both** files from `dist/release` to a new GitHub release. Blender reads `index.json` of the latest release, so a release without it, or with a zip from another build, breaks updates. Drafts and pre-releases do not count as latest.

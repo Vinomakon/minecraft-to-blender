@@ -94,7 +94,7 @@ def test_worlds():
     try:
         found = testworlds.make(root, version, jars.get(version, ""))
     except Exception as e:      # they are an extra: without them everything else still works
-        print(f"MC to Blender: no test worlds ({type(e).__name__}: {e})")
+        print(f"Chunkport: no test worlds ({type(e).__name__}: {e})")
         return []
     return [Group(Instance(testworlds.LAUNCHER, "", root, version), found)] if found else []
 
@@ -158,7 +158,14 @@ def memory_file():
     base = system.data
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or base
-    return os.path.join(base, "MC to Blender", "folders.json")
+    return os.path.join(own_folder(base), "folders.json")
+
+
+def own_folder(base):
+    """Our folder. Up to version 0.7.2 it was called "MC to Blender"; whoever has that one keeps it, with the map window's
+    Python and all settings in it. The two start files follow the same rule."""
+    new, old = os.path.join(base, "Chunkport"), os.path.join(base, "MC to Blender")
+    return old if os.path.isdir(old) and not os.path.isdir(new) else new
 
 
 def added_folders():

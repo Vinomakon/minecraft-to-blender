@@ -11,7 +11,7 @@ from unittest import mock
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "mc_to_blender"), HERE, os.path.join(HERE, "..", "mc_to_blender", "app")]
+sys.path[:0] = [os.path.join(HERE, "..", "chunkport"), HERE, os.path.join(HERE, "..", "chunkport", "app")]
 
 import make_world as mw                                             # noqa: E402
 import memory                                                       # noqa: E402

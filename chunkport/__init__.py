@@ -1,4 +1,4 @@
-"""MC to Blender: import Minecraft Java worlds, modded ones included."""
+"""Chunkport: import Minecraft Java worlds, modded ones included."""
 from . import map_window, ops, ui
 
 

@@ -43,7 +43,6 @@ Support as many versions as possible, also worlds from before 1.13. Those have b
 Checked on 1 January 2027 against the [terms](https://extensions.blender.org/terms-of-service/) and the [review guidelines](https://developer.blender.org/docs/features/extensions/moderation/guidelines/). In the way:
 
 - The map window downloads PySide6 and runs as a program of its own (terms 5.1 and 5.2, also for optional features). Ways out: an edition without it, PySide6 as bundled wheels for each system, or a map drawn inside Blender.
-- "Blender" may not be part of the name (2.1).
 - Settings and test worlds are written to a folder of our own. The guidelines want `bpy.utils.extension_path_user`.
 - To ask the moderators: whether textures from the installed game count as something "downloaded from elsewhere".
 

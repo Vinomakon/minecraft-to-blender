@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "mc_to_blender"), HERE]
+sys.path[:0] = [os.path.join(HERE, "..", "chunkport"), HERE]
 
 import make_world as mw                             # noqa: E402
 from core import bake, defaults, job, obj, png, special, world     # noqa: E402

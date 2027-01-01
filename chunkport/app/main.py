@@ -1,4 +1,4 @@
-"""MC to Blender as its own window, for Mac and Windows. Start it with the file in the main folder.
+"""Chunkport as its own window, for Mac and Windows. Start it with the file in the main folder.
 
 `main.py --for-blender FOLDER` is how the add-on opens it: the choice then goes back to Blender."""
 import os

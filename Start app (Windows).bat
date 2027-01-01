@@ -1,8 +1,11 @@
 @echo off
-rem Double-click to start MC to Blender. The first start downloads what the window needs.
+rem Double-click to start Chunkport. The first start downloads what the window needs.
 setlocal
 cd /d "%~dp0"
-set "ENVDIR=%LOCALAPPDATA%\MC to Blender\python"
+set "OWN=%LOCALAPPDATA%\Chunkport"
+rem The name up to version 0.7.2. Whoever has that folder keeps it.
+if not exist "%OWN%\" if exist "%LOCALAPPDATA%\MC to Blender\" set "OWN=%LOCALAPPDATA%\MC to Blender"
+set "ENVDIR=%OWN%\python"
 "%ENVDIR%\Scripts\python.exe" -c "import numpy, PySide6.QtWidgets" >nul 2>&1
 if not errorlevel 1 goto start
 
@@ -19,11 +22,11 @@ if not defined PYTHON (
 )
 %PYTHON% -m venv --clear "%ENVDIR%"
 if errorlevel 1 goto failed
-"%ENVDIR%\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r mc_to_blender\app\requirements.txt
+"%ENVDIR%\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r chunkport\app\requirements.txt
 if errorlevel 1 goto failed
 
 :start
-start "" "%ENVDIR%\Scripts\pythonw.exe" mc_to_blender\app\main.py
+start "" "%ENVDIR%\Scripts\pythonw.exe" chunkport\app\main.py
 exit /b 0
 
 :failed

@@ -16,7 +16,8 @@ from . import light
 
 BUILD = 1                   # raise it when a world changes, so that it is built again
 LAUNCHER = "Test worlds"
-PREFIX = "MC to Blender - "
+PREFIX = "Chunkport - "
+OLD_NAME = "MC to Blender"      # up to version 0.7.2
 AGE = 1321617600            # 18 November 2011, the release of Minecraft: old enough to stay below real worlds
 DYES = ("white light_gray gray black brown red orange yellow lime green cyan light_blue blue purple magenta pink").split()
 FLOOR = 63
@@ -534,8 +535,11 @@ def make(root, version="", jar=""):
     out = []
     for name, build in WORLDS:
         folder = os.path.join(root, PREFIX + name)
+        old = os.path.join(root, f"{OLD_NAME} - {name}")
+        if os.path.isdir(old) and not os.path.exists(folder):
+            os.rename(old, folder)
         stamp = {"build": BUILD, "version": version}
-        note = os.path.join(folder, "made by MC to Blender.json")
+        note = os.path.join(folder, "made by Chunkport.json")
         try:
             with open(note, encoding="utf-8") as f:
                 fresh = json.load(f) == stamp and os.path.isfile(os.path.join(folder, "level.dat"))

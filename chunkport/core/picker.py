@@ -63,7 +63,7 @@ class Program:
     """A program with a private folder. `state` is 'running', 'done' or 'failed'."""
 
     def __init__(self):
-        self.folder = tempfile.mkdtemp(prefix="mc_to_blender_")
+        self.folder = tempfile.mkdtemp(prefix="chunkport_")
         self.log = os.path.join(self.folder, "log.txt")
         self.state, self.error, self.process = "running", "", None
 

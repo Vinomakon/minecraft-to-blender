@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PACKAGE = os.path.join(HERE, "..", "mc_to_blender")
+PACKAGE = os.path.join(HERE, "..", "chunkport")
 sys.path[:0] = [PACKAGE, os.path.join(PACKAGE, "app")]
 
 import memory                                                       # noqa: E402

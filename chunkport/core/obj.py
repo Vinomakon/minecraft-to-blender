@@ -40,7 +40,7 @@ def write(path, job, sharp=None):
     os.makedirs(os.path.join(folder, tex_name), exist_ok=True)
     yield 0.02
 
-    mtl = ["# Made with MC to Blender"]
+    mtl = ["# Made with Chunkport"]
     for i, (code, colour) in enumerate(zip(codes.tolist(), colours.tolist())):
         tex = mesher.materials[code >> 24]
         mtl += _material(names[i], tex, job.assets.texture(tex), colour, mesher.glow.get(tex, 0),
@@ -54,7 +54,7 @@ def write(path, job, sharp=None):
             f.write("\n".join(mtl) + "\n")
         with open(parts[0][0], "w", encoding="utf-8", newline="\n") as f:
             x, y, z = (job.origin - shift).tolist()
-            f.write(f"# Made with MC to Blender. 1 unit = 1 block, Y is up.\n"
+            f.write(f"# Made with Chunkport. 1 unit = 1 block, Y is up.\n"
                     f"# The origin is at X {x}, Y {y}, Z {z} in Minecraft.\nmtllib {mtl_name}\n")
             counts = [1, 1, 1]
             for i, ((tx, tz), mesh) in enumerate(job.meshes):
