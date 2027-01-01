@@ -38,6 +38,17 @@ Support as many versions as possible, also worlds from before 1.13. Those have b
 - Export as USD, next to OBJ.
 - Every block complete and on its own, for animating them one by one.
 
+## extensions.blender.org
+
+Checked on 1 January 2027 against the [terms](https://extensions.blender.org/terms-of-service/) and the [review guidelines](https://developer.blender.org/docs/features/extensions/moderation/guidelines/). In the way:
+
+- The map window downloads PySide6 and runs as a program of its own (terms 5.1 and 5.2, also for optional features). Ways out: an edition without it, PySide6 as bundled wheels for each system, or a map drawn inside Blender.
+- "Blender" may not be part of the name (2.1).
+- Settings and test worlds are written to a folder of our own. The guidelines want `bpy.utils.extension_path_user`.
+- To ask the moderators: whether textures from the installed game count as something "downloaded from elsewhere".
+
+Pictures for the page: Minecraft's textures belong to Mojang, so pictures with textures of our own are the safe choice. The day's colours and times in `core/sky.py` are numbers from a file of the game; they could be read from the installed game instead.
+
 ## Website
 
 Put the project on the Vinomakon website.

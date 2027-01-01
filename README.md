@@ -37,6 +37,20 @@ Worlds are only read, never changed.
 
 The first time, the button reads "Download and Set Up the Map". It gets PySide6 and numpy from pypi.org into a folder of their own. For that, Blender needs "Allow Online Access" (Preferences > System). The panel also works without the map.
 
+### Get updates
+
+Blender can look for new versions itself and install them. This works from the first release that has an `index.json` among its files, and only while this project is public.
+
+1. If you installed the add-on from a zip, uninstall it first: Preferences > Add-ons > MC to Blender > Uninstall. Your settings and the map window's files stay. Otherwise you would have it twice.
+2. Preferences > Get Extensions > Repositories (top right) > **+** > Add Remote Repository.
+3. URL: `https://github.com/Vinomakon/minecraft-to-blender/releases/latest/download/index.json`
+4. Tick **Check for Updates on Startup** and press Create. Blender needs "Allow Online Access" for this (Preferences > System).
+5. Search for "MC to Blender" under Get Extensions and press Install.
+
+When there is a new version, Blender shows it under Get Extensions with an **Update** button. Restart Blender afterwards.
+
+### Import again
+
 After an import, **Import** in the panel repeats it with the same choice.
 
 ## Start the app
@@ -116,6 +130,9 @@ Ideas for later are in [TODO.md](TODO.md).
 | --- | --- |
 | `python3 -m unittest discover tests` | runs the tests (needs numpy) |
 | `blender --command extension build --source-dir mc_to_blender --output-dir dist` | builds the add-on's zip |
+| `python3 make_release.py` | builds the zip and the `index.json` for a release, in `dist/release` |
+
+For a release: raise the version in `blender_manifest.toml`, run `make_release.py`, and attach **both** files from `dist/release` to a new GitHub release. Blender reads `index.json` of the latest release, so a release without it, or with a zip from another build, breaks updates. Drafts and pre-releases do not count as latest.
 
 Nothing in `core/` imports Blender or Qt, and Blender never imports `app/`.
 
