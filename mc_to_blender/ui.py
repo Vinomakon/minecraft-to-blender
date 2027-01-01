@@ -20,43 +20,39 @@ class Panel:
     bl_category = "Minecraft"
 
 
+class Part(Panel):
+    """A section that is always there. Without a world it is greyed out."""
+    bl_parent_id = "MCB_PT_main"
+
+    def draw(self, context):
+        s, layout = context.scene.mcb, self.layout
+        layout.use_property_decorate = False
+        layout.enabled = bool(s.info and not s.error)
+        self.fill(s, layout)
+
+
 class MCB_PT_main(Panel, bpy.types.Panel):
-    bl_label = "Import World"
+    bl_label = "Minecraft World"
 
     def draw(self, context):
         s = context.scene.mcb
         layout = self.layout
         self.draw_map(context, layout)
-        row = layout.row(align=True)
+        col = layout.column(align=True)
+        row = col.row(align=True)
         row.prop(s, "world_pick", text="")
         row.operator("mcb.folder_add", text="", icon="ADD")
         row.operator("mcb.refresh", text="", icon="FILE_REFRESH")
-        layout.prop(s, "world_path", text="")
+        col.prop(s, "world_path", text="")
         if s.error:
             layout.label(text=s.error, icon="ERROR")
-            return
-        if not s.info:
-            return
-        layout.label(text=s.info, icon="WORLD")
-        layout.use_property_split = True
-        layout.prop(s, "dimension")
+        else:
+            layout.label(text=s.info or "No world chosen", icon="WORLD")
         col = layout.column(align=True)
-        col.prop(s, "center_x", text="Centre X")
-        col.prop(s, "center_z", text="Z")
-        col = layout.column(align=True)
-        col.prop(s, "size")
-        col.prop(s, "length")
-        col = layout.column(align=True)
-        col.prop(s, "y_min")
-        col.prop(s, "y_max", text="To")
-        col = layout.column(align=True)
-        for name in ("fluids", "small", "split"):
-            col.prop(s, name)
-        layout.prop(s, "origin")
-        row = layout.row()
+        row = col.row(align=True)
         row.scale_y = 1.5
         row.operator("mcb.import_world", icon="IMPORT")
-        layout.operator("mcb.export_obj", icon="EXPORT")
+        col.operator("mcb.export_obj", icon="EXPORT")
 
     @staticmethod
     def draw_map(context, layout):
@@ -82,29 +78,52 @@ class MCB_PT_main(Panel, bpy.types.Panel):
                 box.label(text=line, icon="ERROR" if i == 0 else "BLANK1")
             if map_window.ready() and now.broken:
                 box.operator("mcb.map_setup", text="Set Up the Map Again", icon="FILE_REFRESH")
-        layout.separator()
 
 
-class MCB_PT_sources(Panel, bpy.types.Panel):
-    bl_label = "Mods and Resource Packs"
-    bl_parent_id = "MCB_PT_main"
+class MCB_PT_area(Part, bpy.types.Panel):
+    bl_label = "Area"
 
-    @classmethod
-    def poll(cls, context):
-        return bool(context.scene.mcb.info)
+    def fill(self, s, layout):
+        layout.prop(s, "dimension", text="")
+        for title, names in (("Centre", (("center_x", "X"), ("center_z", "Z"))), ("Size", (("size", "X"), ("length", "Z"))),
+                             ("Height", (("y_min", "Y"), ("y_max", "to")))):
+            line = layout.split(factor=0.22, align=True)
+            line.label(text=title)
+            row = line.row(align=True)
+            for name, text in names:
+                row.prop(s, name, text=text)
 
-    def draw(self, context):
-        s = context.scene.mcb
-        layout = self.layout
-        layout.prop(s, "game_dir")
-        layout.prop(s, "jar")
+
+class MCB_PT_contents(Part, bpy.types.Panel):
+    bl_label = "Include"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def fill(self, s, layout):
+        col = layout.column(align=True)
+        for name in ("fluids", "small", "split"):
+            col.prop(s, name)
+        col = layout.column(align=True)
+        col.label(text="Zero Point")
+        col.row(align=True).prop(s, "origin", expand=True)
+
+
+class MCB_PT_sources(Part, bpy.types.Panel):
+    bl_label = "Mods and Packs"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def fill(self, s, layout):
+        col = layout.column(align=True)
+        col.label(text="Game Folder")
+        col.prop(s, "game_dir", text="")
+        col.label(text="Game Jar")
+        col.prop(s, "jar", text="")
         if s.jar and s.version and s.version not in s.jar:
-            layout.label(text=f"Not the jar for {s.version}", icon="INFO")
+            col.label(text=f"Not the jar for {s.version}", icon="INFO")
         layout.prop(s, "use_mods")
         left_out = len(ops.skipped_mods(s))
         if s.use_mods and left_out:
-            layout.label(text=f"{left_out} mod{'s' * (left_out > 1)} left out (chosen on the map)", icon="INFO")
-        layout.label(text="Resource packs (last one wins)")
+            layout.label(text=f"{left_out} mod{'s' * (left_out > 1)} left out on the map", icon="INFO")
+        layout.label(text="Packs (last one wins)")
         row = layout.row()
         row.template_list("MCB_UL_packs", "", s, "packs", s, "pack_index", rows=3)
         col = row.column(align=True)
@@ -114,57 +133,53 @@ class MCB_PT_sources(Panel, bpy.types.Panel):
 
 
 class MCB_PT_light(Panel, bpy.types.Panel):
+    """Always shows the same rows: before and after an import, switched on or off."""
     bl_label = "Light and Sky"
     bl_parent_id = "MCB_PT_main"
 
-    @classmethod
-    def poll(cls, context):
-        return bool(context.scene.mcb.info or lighting.control(context.scene))
-
     def draw(self, context):
         s, layout = context.scene.mcb, self.layout
-        layout.use_property_split = True
-        if s.info and not s.error:
-            col = layout.column(heading="Next Import")
-            col.prop(s, "sky")
-            col = layout.column()
-            col.prop(s, "lights")
-            if s.lights == "lamps":
-                col.prop(s, "max_lights")
+        layout.use_property_decorate = False
         ctl = lighting.control(context.scene)
-        if not ctl:
-            return
-        layout.separator()
-        if ctl.get("mc_in_use") and ctl.get("mc_kind") == "overworld":
-            self.draw_day(layout, ctl)
-        col = layout.column(align=True)
-        col.prop(ctl, '["block_light"]', text="Block Light", slider=True)
-        if ctl.get("mc_in_use"):
-            if ctl.get("mc_kind") == "overworld":
-                col.prop(ctl, '["sun_and_moon"]', text="Sun and Moon", slider=True)
-            col.prop(ctl, '["sky_light"]', text="Sky Light", slider=True)
-            if ctl.get("mc_kind") == "overworld":
-                col.prop(ctl, '["sun_tilt"]', text="Sun Tilt", slider=True)
-            layout.operator("mcb.sky_remove", icon="X")
-        elif ctl.get("mc_world"):
-            layout.label(text="This scene has its own sky", icon="INFO")
-            layout.operator("mcb.sky_use", icon="LIGHT_SUN")
 
-    @staticmethod
-    def draw_day(layout, ctl):
+        def control(at, name, text):
+            # The controls sit on an object of the scene, where they can have keyframes.
+            at.prop(ctl or s, f'["{name}"]' if ctl else name, text=text, slider=True)
+        layout.prop(s, "block_lights")
         col = layout.column(align=True)
-        col.label(text=f"Time of day: {sky.clock(ctl['time'])}", icon="LIGHT_SUN" if sky.height(ctl["time"]) > 0 else "SOLO_ON")
-        col.prop(ctl, '["time"]', text="Ticks", slider=True)
+        col.enabled = s.block_lights
+        col.row(align=True).prop(s, "light_style", expand=True)
+        control(col, "block_light", "Strength")
         row = col.row(align=True)
+        row.enabled = s.light_style == "lamps"
+        row.prop(s, "max_lights")
+        row = col.row(align=True)
+        row.enabled = s.light_style == "lamps"
+        row.prop(s, "lamp_shadows")
+
+        layout.separator()
+        layout.prop(s, "sun_and_sky")
+        col = layout.column(align=True)
+        col.enabled = s.sun_and_sky
+        control(col, "sky_light", "Sky")
+        day = col.column(align=True)
+        day.enabled = lighting.has_day(ctl)
+        control(day, "sun_and_moon", "Sun and Moon")
+        control(day, "sun_tilt", "Sun Tilt")
+        time = ctl["time"] if ctl else s.time
+        day.separator()
+        day.label(text=f"Time of Day: {sky.clock(time)}", icon="LIGHT_SUN" if sky.height(time) > 0 else "SOLO_ON")
+        control(day, "time", "Ticks")
+        row = day.row(align=True)
         for name, ticks in sky.TIMES[:4]:
             row.operator("mcb.time", text=name).ticks = ticks
-        if lighting.is_animated(ctl):
-            layout.operator("mcb.day_stop", icon="X")
+        if ctl and lighting.is_animated(ctl):
+            day.operator("mcb.day_stop", icon="X")
         else:
-            layout.operator("mcb.day_play", icon="PLAY")
+            day.operator("mcb.day_play", icon="PLAY")
 
 
-CLASSES = (MCB_UL_packs, MCB_PT_main, MCB_PT_light, MCB_PT_sources)
+CLASSES = (MCB_UL_packs, MCB_PT_main, MCB_PT_area, MCB_PT_light, MCB_PT_contents, MCB_PT_sources)
 
 
 def register():

@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "mc_to_blender"
-version = "0.7.0"
+version = "0.7.1"
 name = "MC to Blender"
 tagline = "Import Minecraft Java worlds, including modded ones, as meshes"
 maintainer = "Vinomakon"

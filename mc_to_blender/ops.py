@@ -74,8 +74,33 @@ def world_changed(self, context):
     self.dimension = world.dimension
     self.version = world.version
     self.center_x, self.center_z = world.center
+    self.time = world.time
     self.info = f"{world.name}  |  Minecraft {world.version or 'version unknown'}"
     self.game_dir = world.game_dir    # triggers game_dir_changed
+
+
+def light_changed(self, context):
+    """One of the light switches: act on everything that is imported already."""
+    if self.block_lights or self.sun_and_sky:
+        make_control(self.id_data)
+    apply_light(context, self.id_data)
+
+
+def make_control(scene):
+    s = scene.mcb
+    had = lighting.control(scene)
+    ctl = lighting.make_control(scene, {name: getattr(s, name) for name in lighting.CONTROLS})
+    if not had and s.world_path and not s.error:
+        ctl["mc_time_of"] = os.path.normpath(bpy.path.abspath(s.world_path))     # a time set before the import stays
+    return ctl
+
+
+def apply_light(context, scene):
+    s = scene.mcb
+    style = s.light_style if s.block_lights else ""
+    lighting.switch(scene, style, s.lamp_shadows, s.sun_and_sky)
+    if context.window_manager and context.scene == scene:
+        lighting.switch_views(context, style == "lamps", s.sun_and_sky)
 
 
 def game_dir_changed(self, context):
@@ -122,23 +147,35 @@ class MCB_Settings(bpy.types.PropertyGroup):
     packs: CollectionProperty(type=MCB_Pack)
     pack_index: IntProperty()
     fluids: BoolProperty(name="Water and Lava", default=True)
-    small: BoolProperty(name="Plants and Small Things", default=True,
+    small: BoolProperty(name="Small Blocks", default=True,
                         description="Plants, torches, rails, buttons and other small blocks")
-    split: BoolProperty(name="Several Objects", default=True,
+    split: BoolProperty(name="Split Objects", default=True,
                         description="One object per 8 x 8 chunks. Off: a single object")
     origin: EnumProperty(name="Zero Point", items=[
-        ("area", "Middle of the Area", "The middle of the area is at 0, 0 in Blender"),
-        ("world", "Same as in Minecraft", "Blender shows Minecraft's own coordinates: X, and Z as minus Y")])
-    lights: EnumProperty(name="Block Light", items=[
-        ("lamps", "Real Lamps", "Torches, lava and other glowing blocks get lamps that light up the whole scene"),
-        ("painted", "As in the Game", "The light that Minecraft saved is painted on the blocks. Fast with any number of "
-                                      "torches, but without shadows, and it does not reach other objects"),
-        ("off", "Off", "Glowing blocks look bright but give no light of their own")])
+        ("area", "Area Centre", "The middle of the area is at 0, 0 in Blender"),
+        ("world", "As in Game", "Blender shows Minecraft's own coordinates: X, and Z as minus Y")])
+    block_lights: BoolProperty(name="Block Lights", default=False, update=light_changed,
+                               description="Torches, lava and other glowing blocks give light. Works for finished imports too")
+    light_style: EnumProperty(name="Style", update=light_changed, items=[
+        ("lamps", "Lamps", "Real lamps that light up the whole scene and cast shadows in renders"),
+        ("painted", "In-Game", "The light that Minecraft saved is painted on the blocks. Fast with any number of torches, "
+                               "but without shadows, and it does not reach other objects")])
+    lamp_shadows: BoolProperty(name="Shadows in View", default=False, update=light_changed,
+                               description="Show the shadows of the lamps in the 3D view too. This makes turning the view "
+                                           "slow. Renders always have them")
     max_lights: IntProperty(name="Most Lamps", default=500, min=1, soft_max=2000, max=20000,
-                            description="With more glowing blocks than this, some share a lamp and the faintest get none")
-    sky: BoolProperty(name="Sun, Moon and Sky", default=True,
-                      description="Add Minecraft's sky and day. If the scene has a sky of its own, that stays until you switch")
-    time: IntProperty(name="Time", default=-1, min=-1, max=23999, description="Time of day in ticks. -1 is the time of the world")
+                            description="For the next import. With more glowing blocks than this, some share a lamp and "
+                                        "the faintest get none")
+    sun_and_sky: BoolProperty(name="Sun, Moon, Sky", default=False, update=light_changed,
+                              description="Minecraft's sky and day, for finished imports too. The scene's own world comes "
+                                          "back when you switch this off")
+    map_time: IntProperty(default=-1, min=-1, max=23999, description="Time of day from the map. -1 is the time of the world")
+    # What the panel shows, and the controls start with, while the scene has no controls yet
+    time: FloatProperty(name="Time", default=6000, max=24000, min=0, precision=0)
+    block_light: FloatProperty(name="Strength", default=1, min=0, max=4)
+    sun_and_moon: FloatProperty(name="Sun", default=1, min=0, max=4)
+    sky_light: FloatProperty(name="Sky", default=1, min=0, max=4)
+    sun_tilt: FloatProperty(name="Tilt", default=0, min=-60, max=60)
     skip_mods: StringProperty(description="Mods that are left out, as a JSON list of file names")
     picked: BoolProperty(description="The settings come from the map")
 
@@ -220,7 +257,8 @@ def job_settings(s):
                     path(s.jar), path(s.game_dir), s.use_mods,
                     [(p.name, path(p.path)) for p in s.packs if p.enabled], s.fluids,
                     width=s.size, length=s.length or s.size, small=s.small, skip_mods=skipped_mods(s),
-                    origin=s.origin, split=s.split, lights=s.lights, max_lights=s.max_lights, sky=s.sky, time=s.time)
+                    origin=s.origin, split=s.split, block_lights=s.block_lights, light_style=s.light_style,
+                    max_lights=s.max_lights, sun_and_sky=s.sun_and_sky, time=s.map_time)
 
 
 def skipped_mods(s):
@@ -244,8 +282,9 @@ def apply_settings(s, new):
     s.center_x, s.center_z, s.size, s.length = new.center_x, new.center_z, x1 - x0, z1 - z0
     s.y_min, s.y_max = new.y_min, new.y_max
     s.jar, s.use_mods, s.fluids, s.small, s.split = new.jar, new.use_mods, new.fluids, new.small, new.split
-    s.lights = new.lights if new.lights in ("lamps", "painted", "off") else "lamps"
-    s.sky, s.time = new.sky, max(-1, min(new.time, 23999))
+    s.light_style = new.light_style if new.light_style in ("lamps", "painted") else "lamps"
+    s.block_lights, s.sun_and_sky = new.block_lights, new.sun_and_sky
+    s.map_time = max(-1, min(new.time, 23999))
     s.origin = new.origin if new.origin in ("area", "world") else "area"
     s.skip_mods = json.dumps(new.skip_mods) if new.skip_mods else ""
     on = [tuple(p) for p in new.packs]
@@ -364,10 +403,10 @@ class MCB_OT_import(Steps, bpy.types.Operator):
 
     def finish_job(self, context, job):
         mesher, name, s = job.mesher, job.world.name, job.settings
-        ctl = lighting.make_control(context.scene) if s.sky or s.lights != "off" else None
-        group = lighting.light_group(ctl) if ctl else None
+        ctl, group = make_control(context.scene), lighting.light_group()
         materials = [scene.build_material(tex, job.assets.texture(tex), tex in mesher.tinted,
-                                          mesher.glow.get(tex, 0), group, s.lights, mesher.flat.get(tex, False)) for tex in mesher.materials]
+                                          mesher.glow.get(tex, 0), group, mesher.flat.get(tex, False))
+                     for tex in mesher.materials]
         yield 0.3
         coll = bpy.data.collections.new(name)
         context.scene.collection.children.link(coll)
@@ -388,15 +427,18 @@ class MCB_OT_import(Steps, bpy.types.Operator):
         if scene.hide_older(context.scene, coll, objects, name):
             self.note += ". The earlier import of this place is hidden"
         lighting.forget_lamps(context.scene, tags["mc_world"], tags["mc_dimension"], s.bounds())
-        if s.lights == "lamps":
-            lamps = mesher.lamps(s.max_lights)
-            if lamps:
-                number = lighting.add_lamps(ctl, coll, lamps, place, tags)
+        # Everything is made at once, so that the switches in the panel need no new import.
+        lamps = mesher.lamps(s.max_lights)
+        if lamps:
+            number = lighting.add_lamps(ctl, coll, lamps, place, tags)
+            if s.block_lights and s.light_style == "lamps":
                 self.note += f", {number:,} lamps for {mesher.source_count:,} glowing blocks"
-        if s.sky and not lighting.make_sky(context.scene, job, scene.load_image):
-            self.note += ". The scene kept its own sky: see Light and Sky in the panel"
+        lighting.make_sky(context.scene, job, scene.load_image)
+        context.scene.mcb.map_time = -1         # used up: from now on the time is set in the panel
         context.view_layer.update()
-        scene.show(context, objects, lit=bool(ctl))
+        scene.show(context, objects)
+        apply_light(context, context.scene)
+        context.view_layer.update()
 
     def execute(self, context):
         return self.run_now(context)
@@ -453,7 +495,7 @@ class MCB_OT_time(SkyOperator, bpy.types.Operator):
 
 class MCB_OT_day_play(SkyOperator, bpy.types.Operator):
     bl_idname = "mcb.day_play"
-    bl_label = "Animate a Full Day"
+    bl_label = "Animate Day"
     bl_description = "One day and night over all frames of the scene, starting at the present time. It repeats without a jump"
 
     def execute(self, context):
@@ -463,7 +505,7 @@ class MCB_OT_day_play(SkyOperator, bpy.types.Operator):
 
 class MCB_OT_day_stop(SkyOperator, bpy.types.Operator):
     bl_idname = "mcb.day_stop"
-    bl_label = "Remove Time Animation"
+    bl_label = "Stop Animation"
     bl_description = "Delete the keyframes of the time and stay at the present time"
 
     def execute(self, context):
@@ -471,28 +513,8 @@ class MCB_OT_day_stop(SkyOperator, bpy.types.Operator):
         return {"FINISHED"}
 
 
-class MCB_OT_sky_use(SkyOperator, bpy.types.Operator):
-    bl_idname = "mcb.sky_use"
-    bl_label = "Use the Minecraft Sky"
-    bl_description = "Show Minecraft's sky, sun and moon in this scene. The scene's own world is kept and can come back"
-
-    def execute(self, context):
-        lighting.use_sky(context.scene, lighting.control(context.scene))
-        return {"FINISHED"}
-
-
-class MCB_OT_sky_remove(SkyOperator, bpy.types.Operator):
-    bl_idname = "mcb.sky_remove"
-    bl_label = "Remove the Minecraft Sky"
-    bl_description = "Delete the sun, moon and sky that this add-on made and bring back the scene's own world"
-
-    def execute(self, context):
-        lighting.remove_sky(context.scene, lighting.control(context.scene))
-        return {"FINISHED"}
-
-
 CLASSES = (MCB_Pack, MCB_Settings, MCB_OT_refresh, MCB_OT_folder_add, MCB_OT_pack_move, MCB_OT_pack_add, MCB_OT_import,
-           MCB_OT_export_obj, MCB_OT_time, MCB_OT_day_play, MCB_OT_day_stop, MCB_OT_sky_use, MCB_OT_sky_remove)
+           MCB_OT_export_obj, MCB_OT_time, MCB_OT_day_play, MCB_OT_day_stop)
 
 
 def register():

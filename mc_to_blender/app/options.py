@@ -14,13 +14,17 @@ from lists import DATA, SwitchList
 SIZES = (32, 64, 128, 256, 512)
 
 
+def note(about):
+    words = style.label(about, "soft")
+    words.setWordWrap(True)
+    return words
+
+
 def text_block(title, about):
     out = QVBoxLayout()
     out.setSpacing(2)
     out.addWidget(style.label(title, "head"))
-    words = style.label(about, "soft")
-    words.setWordWrap(True)
-    out.addWidget(words)
+    out.addWidget(note(about))
     return out
 
 
@@ -67,7 +71,7 @@ class OptionsWindow(QDialog):
         self.nav = QListWidget()
         self.nav.setProperty("plain", True)
         self.nav.setProperty("nav", True)
-        self.nav.addItems(["Resource packs", "Mods", "Model", "Game file"] + ["Light"] * for_blender)
+        self.nav.addItems(["Resource packs", "Mods", "Model", "Game file"] + ["Light and sky"] * for_blender)
         self.nav.setFixedWidth(170)
         self.pages = QStackedWidget()
         # A file for other programs carries no lamps and no sky, so the last page is only for Blender.
@@ -189,24 +193,25 @@ class OptionsWindow(QDialog):
         return self.page(style.label("What to include", "head"), self.fluids, self.small, 8, *textures, zero, row(self.origin), 8, style.label("Parts", "head"), row(self.split), None)
 
     def light_page(self):
-        self.lights = Choice(("lamps", "Real lamps"), ("painted", "As in the game"), ("off", "Off"))
-        self.sky = style.Switch("Sun, moon and sky")
+        self.block_lights = style.Switch("Block lights", False)
+        self.light_style = Choice(("lamps", "Lamps"), ("painted", "In-game"))
+        self.sun_and_sky = style.Switch("Sun, moon, sky", False)
         self.time = Choice((-1, "As in the world"), *((t, n) for n, t in TIMES[:4]))
-        for part in (self.lights, self.time):
-            part.changed.connect(self.export_touched)
-        self.sky.toggled.connect(self.export_touched)
-        self.sky.toggled.connect(self.time.setEnabled)
         rows = []
-        for part in (self.lights, self.time):
+        for switch, part in ((self.block_lights, self.light_style), (self.sun_and_sky, self.time)):
+            part.setEnabled(False)
+            part.changed.connect(self.export_touched)
+            switch.toggled.connect(part.setEnabled)
+            switch.toggled.connect(self.export_touched)
             line = QHBoxLayout()
             line.addWidget(part)
             line.addStretch(1)
             rows.append(line)
-        return self.page(text_block("Light from blocks", "Real lamps cast shadows and light up everything in the scene. "
-                                    "As in the game: the light that Minecraft saved is painted on the blocks. It is "
-                                    "fast with any number of torches, but casts no shadows."), rows[0], 8,
-                         text_block("Day and night", "The time can be changed and animated in Blender."), self.sky,
-                         rows[1], None)
+        return self.page(text_block("Light and sky", "Both can be switched on and off in Blender at any time, without a "
+                                    "new import."), 8, self.block_lights,
+                         note("Lamps light up everything in the scene and cast shadows in renders. In-game: the "
+                              "light that Minecraft saved is painted on the blocks, without shadows."), rows[0], 16,
+                         self.sun_and_sky, note("The time can be changed and animated in Blender."), rows[1], None)
 
     def game_page(self):
         self.jar = QComboBox()
@@ -250,10 +255,10 @@ class OptionsWindow(QDialog):
         self.sharp_size.setEnabled(options["sharp"])
         self.origin.set(options["origin"])
         self.split.set(options["split"])
-        self.lights.set(options["lights"])
-        self.sky.setChecked(options["sky"])
+        self.block_lights.setChecked(options["block_lights"])
+        self.light_style.set(options["light_style"])
+        self.sun_and_sky.setChecked(options["sun_and_sky"])
         self.time.set(options["time"])
-        self.time.setEnabled(options["sky"])
         self.packs.clear()
         self.found_packs = detect.packs(self.info.game_dir)
         for pack in reversed(memory.merge_packs(self.found_packs, options["packs"])):
@@ -285,7 +290,8 @@ class OptionsWindow(QDialog):
         packs = self.all_packs()
         return {"fluids": self.fluids.isChecked(), "small": self.small.isChecked(), "sharp": self.sharp.isChecked(),
                 "sharp_size": SIZES[self.sharp_size.currentIndex()], "origin": self.origin.value(),
-                "split": self.split.value(), "lights": self.lights.value(), "sky": self.sky.isChecked(),
+                "split": self.split.value(), "block_lights": self.block_lights.isChecked(),
+                "light_style": self.light_style.value(), "sun_and_sky": self.sun_and_sky.isChecked(),
                 "time": self.time.value(), "use_mods": self.use_mods.isChecked(),
                 "skip_mods": [i.data(DATA) for i in self.mods.items() if not self.mods.on(i)],
                 "jar": "" if self.game_file() == self.auto_jar else self.game_file(),
@@ -297,7 +303,8 @@ class OptionsWindow(QDialog):
         return dict(jar=self.game_file(), game_dir=self.info.game_dir, use_mods=o["use_mods"], skip_mods=o["skip_mods"],
                     packs=[(n, p) for n, p, on in self.all_packs() if on], fluids=o["fluids"], small=o["small"],
                     sharp=o["sharp"], sharp_size=o["sharp_size"], origin=o["origin"], split=o["split"],
-                    lights=o["lights"], sky=o["sky"], time=o["time"])
+                    block_lights=o["block_lights"], light_style=o["light_style"], sun_and_sky=o["sun_and_sky"],
+                    time=o["time"])
 
     def export_touched(self, *_):
         if self.info and not self.filling:

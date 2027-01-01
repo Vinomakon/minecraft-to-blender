@@ -30,7 +30,7 @@ def load_image(tex, data):
     return image
 
 
-def build_material(tex, texture, tinted, model_glow, group=None, lights="off", flat=False):
+def build_material(tex, texture, tinted, model_glow, group, flat=False):
     """One material per texture, so it is easy to find and restyle. `group`: from lighting.light_group().
 
     `flat`: plants, which the game lights like the ground below them. Upright faces would be too dark at noon.
@@ -76,41 +76,33 @@ def build_material(tex, texture, tinted, model_glow, group=None, lights="off", f
         bsdf.inputs["Roughness"].default_value = 0.08
         bsdf.inputs["Specular IOR Level"].default_value = 0.5
     strength = glow_strength(tex, model_glow)
-    if flat and not strength and lights != "painted":
-        light_from_above(mat, colour, image.outputs["Alpha"] if texture.alpha != "opaque" else None, bsdf, output)
-    if group and (strength or lights == "painted"):
-        light = nodes.new("ShaderNodeGroup")
-        light.node_tree, light.location = group, (-300, -350)
-        links.new(colour, light.inputs["Color"])
-        light.inputs["Glow"].default_value = strength if lights == "off" else strength * 0.3
-        light.inputs["Lamps"].default_value = lights == "lamps"
-        light.inputs["Painted"].default_value = lights == "painted"
-        links.new(light.outputs["Emission"], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = 1
-        if lights == "lamps":
-            through = nodes.new("ShaderNodeMath")
-            through.operation, through.location = "MULTIPLY", (-150, -150)
-            links.new(light.outputs["Alpha"], through.inputs[0])
-            through.inputs[1].default_value = 1
-            if texture.alpha != "opaque":
-                links.new(image.outputs["Alpha"], through.inputs[1])
-            links.new(through.outputs[0], bsdf.inputs["Alpha"])
-        if lights == "lamps" and strength and texture.alpha == "opaque":
-            # Lava and glowstone are lit by their own glow. Their lamp right next to them would only wash them out.
-            dim = nodes.new("ShaderNodeVectorMath")
-            dim.operation, dim.location = "SCALE", (-150, 150)
-            dim.inputs[3].default_value = 0.2
-            links.new(colour, dim.inputs[0])
-            links.new(dim.outputs[0], bsdf.inputs["Base Color"])
-        if lights != "off":
-            mat.cycles.emission_sampling = "NONE"       # the light itself comes from the lamps or the paint
-    elif strength:
-        links.new(colour, bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = strength
+    light = nodes.new("ShaderNodeGroup")
+    light.node_tree, light.location = group, (-300, -350)
+    links.new(colour, light.inputs["Color"])
+    light.inputs["Glow"].default_value = strength
+    links.new(light.outputs["Emission"], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1
+    alpha = image.outputs["Alpha"] if texture.alpha != "opaque" else None
+    if strength:
+        mat["mc_glow"] = True
+        through = light.outputs["Alpha"]
+        if alpha:
+            both = nodes.new("ShaderNodeMath")
+            both.operation, both.location = "MULTIPLY", (-150, -150)
+            links.new(through, both.inputs[0])
+            links.new(alpha, both.inputs[1])
+            through = both.outputs[0]
+        else:
+            links.new(light.outputs["Base"], bsdf.inputs["Base Color"])
+        links.new(through, bsdf.inputs["Alpha"])
+    else:
+        mat.cycles.emission_sampling = "NONE"       # Cycles would take every block for a lamp
+        if flat:
+            light_from_above(mat, colour, alpha, light.outputs["Emission"], bsdf, output)
     return mat
 
 
-def light_from_above(mat, colour, alpha, bsdf, output):
+def light_from_above(mat, colour, alpha, emission, bsdf, output):
     """Light a material like the ground, whichever way its faces stand. Needs a way of its own in Cycles."""
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
 
@@ -133,7 +125,11 @@ def light_from_above(mat, colour, alpha, bsdf, output):
     if alpha:
         links.new(alpha, mix.inputs[0])
     links.new(clear.outputs[0], mix.inputs[1])
-    links.new(through.outputs[0], mix.inputs[2])
+    glow, both = add("Emission", 0, -850), add("AddShader", 200, -750)
+    links.new(emission, glow.inputs["Color"])
+    links.new(through.outputs[0], both.inputs[0])
+    links.new(glow.outputs[0], both.inputs[1])
+    links.new(both.outputs[0], mix.inputs[2])
     links.new(mix.outputs[0], cycles.inputs["Surface"])
 
 
@@ -204,11 +200,8 @@ def hide_older(scene, new, objects, name):
     return hidden
 
 
-def show(context, objects, lit=False):
-    """Turn one 3D view to the objects and show their textures. The scene's camera and other views stay as they are.
-
-    `lit`: show the lights and the sky of the scene as well, which Blender's material preview leaves out at first.
-    """
+def show(context, objects):
+    """Turn one 3D view to the objects and show their textures. The scene's camera and other views stay as they are."""
     views = [a for a in context.screen.areas if a.type == "VIEW_3D"] if context.screen else []
     if not views or not objects:
         return
@@ -229,6 +222,4 @@ def show(context, objects, lit=False):
     space.clip_end = max(space.clip_end, 3 * (distance + radius))
     if space.shading.type in {"WIREFRAME", "SOLID"}:
         space.shading.type = "MATERIAL"
-    if lit and space.shading.type == "MATERIAL":
-        space.shading.use_scene_lights = space.shading.use_scene_world = True
     area.tag_redraw()

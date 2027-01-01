@@ -6,7 +6,7 @@ from core import detect
 
 DEFAULTS = {"fluids": True, "small": True, "sharp": True, "sharp_size": 128, "origin": "area", "split": True,
             "use_mods": True, "skip_mods": [], "jar": "", "packs": None,
-            "lights": "lamps", "sky": True, "time": -1}
+            "block_lights": False, "light_style": "lamps", "sun_and_sky": False, "time": -1}
 
 
 def _file():
@@ -70,7 +70,8 @@ def save_last(settings):
 
 def from_settings(options, s, found, auto_jar):
     """The options of a world, changed to what Settings `s` say. `found`: its packs, [(name, path, on)]."""
-    out = dict(options, **{k: getattr(s, k) for k in ("fluids", "small", "origin", "split", "use_mods", "lights", "sky", "time")})
+    out = dict(options, **{k: getattr(s, k) for k in ("fluids", "small", "origin", "split", "use_mods", "block_lights",
+                                                        "light_style", "sun_and_sky", "time")})
     out["skip_mods"] = list(s.skip_mods)
     out["jar"] = s.jar if s.jar and s.jar != auto_jar else ""
     on = [tuple(p) for p in s.packs]

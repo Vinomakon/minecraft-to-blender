@@ -2,8 +2,12 @@
 
 One empty, "Minecraft Light", carries the controls as custom properties. Everything else follows them through
 drivers, so they can be animated, and a saved .blend works without this add-on.
+
+Every import prepares lamps and sky, but leaves them hidden. switch() shows or hides them, which needs no new import
+and no new shaders. What is hidden costs nothing while the view moves.
 """
 import math
+import os
 
 import bpy
 import numpy as np
@@ -19,6 +23,7 @@ CONTROLS = {    # name -> (start value, lowest, highest on the slider, about)
     "sky_light": (1.0, 0, 4, "Strength of the light from the sky. Raise it for brighter nights"),
     "sun_tilt": (0.0, -60, 60, "Leans the path of the sun to the south, in degrees. The game has 0"),
 }
+GROUP_VERSION = 2
 FRACTION = "fmod(t, 24000)"
 
 
@@ -30,7 +35,8 @@ def control(scene):
     return next((o for o in scene.objects if o.get("mc_control")), None)
 
 
-def make_control(scene):
+def make_control(scene, start=None):
+    """`start`: {name: value} to begin with instead of the usual values."""
     ctl = control(scene)
     if ctl:
         return ctl
@@ -42,7 +48,7 @@ def make_control(scene):
     ctl["mc_control"] = True
     coll.objects.link(ctl)
     for name, (value, low, high, about) in CONTROLS.items():
-        ctl[name] = value
+        ctl[name] = float((start or {}).get(name, value))
         ctl.id_properties_ui(name).update(min=low, max=1e7 if name == "time" else high, soft_min=low, soft_max=high,
                                           description=about, default=value, precision=0 if name == "time" else 2)
     return ctl
@@ -106,45 +112,50 @@ def _vector(tree, operation, x, y, a, b=None, scale=None):
     return n
 
 
-def light_group(ctl):
-    """The node group in every material: what a face gives off. Shaders can replace it in one place."""
-    tree = bpy.data.node_groups.get(GROUP)
-    if not tree:
-        tree = bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
-        for name, kind, value in (("Color", "NodeSocketColor", (1, 1, 1, 1)), ("Glow", "NodeSocketFloat", 0),
-                                  ("Lamps", "NodeSocketFloat", 0), ("Painted", "NodeSocketFloat", 0)):
-            tree.interface.new_socket(name, in_out="INPUT", socket_type=kind).default_value = value
-        tree.interface.new_socket("Emission", in_out="OUTPUT", socket_type="NodeSocketColor")
-        tree.interface.new_socket("Alpha", in_out="OUTPUT", socket_type="NodeSocketFloat")
-        start, end = tree.nodes.new("NodeGroupInput"), tree.nodes.new("NodeGroupOutput")
-        start.location, end.location = (-900, 0), (700, 0)
-        attr = _node(tree, "Attribute", -900, -300)
-        attr.attribute_name = "mc_light"
-        level = _node(tree, "SeparateColor", -700, -300)
-        tree.links.new(attr.outputs["Color"], level.inputs[0])
-        strength = _node(tree, "Value", -900, -550)
-        strength.name = strength.label = "Block Light"
-        path = _node(tree, "LightPath", -900, 400)
-        # The game's own curve from light level to brightness: x / (4 - 3x)
-        x = level.outputs[0]
-        bright = _math(tree, "DIVIDE", -300, -300, x, _math(tree, "MULTIPLY_ADD", -500, -350, x, -3.0, 4.0))
-        painted = _math(tree, "MULTIPLY", -100, -300, bright, start.outputs["Painted"])
-        painted = _math(tree, "MULTIPLY", 60, -300, painted, strength.outputs[0])
-        warm = _vector(tree, "SCALE", 220, -300, (1.0, 0.68, 0.4), scale=painted)
-        glow = _math(tree, "MULTIPLY", -100, 0, start.outputs["Glow"], _math(tree, "MINIMUM", -300, 0, strength.outputs[0], 1.0))
-        both = _vector(tree, "ADD", 380, -150, warm.outputs[0], glow)
-        # Lamps already carry the light of glowing faces: hitting them by chance as well would only add noise.
-        carried = _math(tree, "MAXIMUM", -500, 200, start.outputs["Lamps"], start.outputs["Painted"])
-        seen = _math(tree, "MULTIPLY_ADD", -300, 250, _math(tree, "MULTIPLY", -400, 300, carried,
-                     path.outputs["Is Diffuse Ray"]), -1.0, 1.0)
-        both = _vector(tree, "SCALE", 460, 0, both.outputs[0], scale=seen)
-        out = _vector(tree, "MULTIPLY", 560, 0, both.outputs[0], start.outputs["Color"])
-        tree.links.new(out.outputs[0], end.inputs["Emission"])
-        # A lamp stands inside its block, whose own faces must not hold it back.
-        through = _math(tree, "MULTIPLY", -300, 450, start.outputs["Lamps"], path.outputs["Is Shadow Ray"])
-        tree.links.new(_math(tree, "SUBTRACT", -100, 450, 1.0, through), end.inputs["Alpha"])
-        tree["mc_light"] = True
-    drive(tree.nodes["Block Light"].outputs[0], "default_value", ctl, "block_light")
+def light_group():
+    """The node group in every material: what a face gives off. Shaders can replace it in one place.
+
+    The values "On", "Lamps", "Paint" and "Glow" in it say which light is on, for all materials at once: see switch().
+    """
+    tree = next((g for g in bpy.data.node_groups if g.get("mc_light") == GROUP_VERSION), None)
+    if tree:
+        return tree
+    tree = bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
+    tree["mc_light"] = GROUP_VERSION
+    for name, kind, value in (("Color", "NodeSocketColor", (1, 1, 1, 1)), ("Glow", "NodeSocketFloat", 0)):
+        tree.interface.new_socket(name, in_out="INPUT", socket_type=kind).default_value = value
+    for name, kind in (("Emission", "NodeSocketColor"), ("Alpha", "NodeSocketFloat"), ("Base", "NodeSocketColor")):
+        tree.interface.new_socket(name, in_out="OUTPUT", socket_type=kind)
+    start, end = tree.nodes.new("NodeGroupInput"), tree.nodes.new("NodeGroupOutput")
+    start.location, end.location = (-900, 0), (700, 0)
+    on, lamps, paint, share = (_node(tree, "Value", -900, -450 - 120 * i) for i in range(4))
+    for n, name, value in ((on, "On", 0), (lamps, "Lamps", 0), (paint, "Paint", 0), (share, "Glow", 1)):
+        n.name = n.label = name
+        n.outputs[0].default_value = value
+    attr = _node(tree, "Attribute", -900, -300)
+    attr.attribute_name = "mc_light"
+    level = _node(tree, "SeparateColor", -700, -300)
+    tree.links.new(attr.outputs["Color"], level.inputs[0])
+    path = _node(tree, "LightPath", -900, 400)
+    # The game's own curve from light level to brightness: x / (4 - 3x)
+    x = level.outputs[0]
+    bright = _math(tree, "DIVIDE", -300, -300, x, _math(tree, "MULTIPLY_ADD", -500, -350, x, -3.0, 4.0))
+    warm = _vector(tree, "SCALE", 220, -300, (1.0, 0.68, 0.4), scale=_math(tree, "MULTIPLY", 0, -300, bright, paint.outputs[0]))
+    glow = _math(tree, "MULTIPLY", -100, 0, start.outputs["Glow"], share.outputs[0])
+    both = _vector(tree, "ADD", 380, -150, warm.outputs[0], glow)
+    # Lamps already carry the light of glowing faces: hitting them by chance as well would only add noise.
+    seen = _math(tree, "MULTIPLY_ADD", -300, 250, _math(tree, "MULTIPLY", -400, 300, on.outputs[0],
+                 path.outputs["Is Diffuse Ray"]), -1.0, 1.0)
+    both = _vector(tree, "SCALE", 460, 0, both.outputs[0], scale=seen)
+    out = _vector(tree, "MULTIPLY", 560, 0, both.outputs[0], start.outputs["Color"])
+    tree.links.new(out.outputs[0], end.inputs["Emission"])
+    # A lamp stands inside its block, whose own faces must not hold it back.
+    through = _math(tree, "MULTIPLY", -300, 450, lamps.outputs[0], path.outputs["Is Shadow Ray"])
+    tree.links.new(_math(tree, "SUBTRACT", -100, 450, 1.0, through), end.inputs["Alpha"])
+    # Lava and glowstone are lit by their own glow. Their lamp right next to them would only wash them out.
+    dim = _vector(tree, "SCALE", 560, 250, start.outputs["Color"],
+                  scale=_math(tree, "MULTIPLY_ADD", 380, 250, lamps.outputs[0], -0.8, 1.0))
+    tree.links.new(dim.outputs[0], end.inputs["Base"])
     return tree
 
 
@@ -182,7 +193,11 @@ def forget_lamps(scene, world, dimension, bounds):
 
 
 def add_lamps(ctl, collection, lamps, place, tags):
-    """`lamps`: from Mesher.lamps(). One lamp per kind and brightness, repeated at every point of a small mesh."""
+    """`lamps`: from Mesher.lamps(). One lamp per kind and brightness, repeated at every point of a small mesh.
+
+    There are two sets, hidden until switch(). Shadows of hundreds of lamps are far too slow for turning the view, so
+    the view normally shows lamps without them, and renders use the ones with shadows.
+    """
     coll = bpy.data.collections.new(collection.name + " lights")
     collection.children.link(coll)
     coll["mc_lamps"] = True
@@ -195,29 +210,34 @@ def add_lamps(ctl, collection, lamps, place, tags):
         for s in np.unique(step):
             at = spots[step == s].astype(np.float32)[:, (0, 2, 1)] * np.array((1, -1, 1), np.float32)
             title = f"{name} light" + (f" x{2 ** s}" if s else "")
-            me = bpy.data.meshes.new(title)
-            me.vertices.add(len(at))
-            me.vertices.foreach_set("co", at.ravel())
-            me.update()
-            points = bpy.data.objects.new(title, me)
-            points.location = place
-            points.instance_type = "VERTS"
-            points.show_instancer_for_render = False
-            lamp = bpy.data.lights.new(title, "POINT")
-            lamp.color = colour
-            lamp.shadow_soft_size = 0.12 if s == 0 else 0.5
-            lamp.use_custom_distance = True         # EEVEE is faster if it knows where a light ends
-            lamp.cutoff_distance = 2 * level + (size if s else 0)
-            # Without this, shadows as fine as a pixel fill up EEVEE's memory after a few lamps.
-            lamp.shadow_maximum_resolution = 0.2
-            lamp["mc_level"] = level
-            watts = power(level, 2.0 ** s)
-            lamp.energy = watts
-            drive(lamp, "energy", ctl, "block_light", f"{watts:.2f} * v")
-            source = bpy.data.objects.new(title + " source", lamp)
-            source.parent = points
-            for o in (points, source):
-                coll.objects.link(o)
+            for shadows in (False, True):
+                label = title if shadows else title + " (view)"
+                me = bpy.data.meshes.new(label)
+                me.vertices.add(len(at))
+                me.vertices.foreach_set("co", at.ravel())
+                me.update()
+                points = bpy.data.objects.new(label, me)
+                points.location = place
+                points.instance_type = "VERTS"
+                points.show_instancer_for_render = False
+                lamp = bpy.data.lights.new(label, "POINT")
+                lamp.color = colour
+                lamp.shadow_soft_size = 0.12 if s == 0 else 0.5
+                lamp.use_custom_distance = True         # EEVEE is faster if it knows where a light ends
+                lamp.cutoff_distance = 2 * level + (size if s else 0)
+                # Without this, shadows as fine as a pixel fill up EEVEE's memory after a few lamps.
+                lamp.shadow_maximum_resolution = 0.2
+                lamp.use_shadow = shadows
+                lamp["mc_level"] = level
+                watts = power(level, 2.0 ** s)
+                lamp.energy = watts
+                drive(lamp, "energy", ctl, "block_light", f"{watts:.2f} * v")
+                source = bpy.data.objects.new(label + " source", lamp)
+                source.parent = points
+                for o in (points, source):
+                    coll.objects.link(o)
+                    o["mc_shadows"] = shadows
+                    o.hide_viewport = o.hide_render = True
             number += len(at)
     return number
 
@@ -432,23 +452,8 @@ def _sun_colour(tick):
     return [a + (b - a) * low ** 1.5 for a, b in zip((1.0, 0.95, 0.86), (1.0, 0.42, 0.14))]
 
 
-def is_plain(world):
-    """Nobody has worked on this world: Blender's own grey start, or nothing at all."""
-    if world is None or world.get("mc_sky"):
-        return True
-    tree = world.node_tree
-    if not tree:
-        return True
-    nodes = {n.type: n for n in tree.nodes}
-    if set(nodes) != {"BACKGROUND", "OUTPUT_WORLD"} or len(tree.nodes) != 2 or tree.animation_data:
-        return False
-    colour, strength = nodes["BACKGROUND"].inputs[0], nodes["BACKGROUND"].inputs[1]
-    return (all(abs(a - 0.05087609) < 1e-3 for a in colour.default_value[:3]) and strength.default_value == 1
-            and not colour.is_linked and not strength.is_linked)
-
-
-def make_sky(scene, job, load, use=None):
-    """Sun, moon and sky for an imported area. Returns False if the scene keeps its own world for now."""
+def make_sky(scene, job, load):
+    """Prepare sun, moon and sky for an imported area. They stay hidden until switch()."""
     s = job.settings
     x, _, z = job.origin.tolist()
     dim = job.mesher.dim
@@ -461,50 +466,91 @@ def make_sky(scene, job, load, use=None):
     kind, base_sky, base_fog, ambient = sky.surroundings(job.assets, dim.key, biome)
     ctl = make_control(scene)
     ticks = job.world.ticks()
-    if not (ctl.animation_data and ctl.animation_data.action):
+    new = ctl.get("mc_time_of") != os.path.normpath(job.world.path)
+    if not is_animated(ctl) and (new or s.time >= 0):       # a time that was set by hand stays
         ctl["time"] = float(s.time if s.time >= 0 else ticks % sky.DAY)
+    ctl["mc_time_of"] = os.path.normpath(job.world.path)
     ctl["mc_kind"] = kind
     sun, moon = sky.pictures(job.assets, sky.moon_phase(ticks))
-    world = build_world(ctl, kind, base_sky, base_fog, ambient, sun, moon, load)
-    ctl["mc_world"] = world
-    if not (is_plain(scene.world) or ctl.get("mc_in_use")):
-        return False
-    use_sky(scene, ctl)
-    return True
-
-
-def use_sky(scene, ctl):
-    """Switch to the Minecraft sky and remember the scene's own world."""
-    if scene.world and not scene.world.get("mc_sky"):
-        ctl["mc_before"] = scene.world
-    scene.world = ctl["mc_world"]
-    ctl["mc_in_use"] = True
-    if ctl.get("mc_kind") == "overworld":
-        add_sun_and_moon(ctl)
-    else:
-        _remove_sun_and_moon(ctl)
+    ctl["mc_world"] = build_world(ctl, kind, base_sky, base_fog, ambient, sun, moon, load)
+    add_sun_and_moon(ctl)
     ctl.update_tag()
 
 
-def _remove_sun_and_moon(ctl):
-    for o in [o for o in ctl.users_collection[0].objects if o.get("mc_lamp")]:
-        lamp = o.data
-        bpy.data.objects.remove(o)
-        if not lamp.users:
-            bpy.data.lights.remove(lamp)
+# -- on and off -----------------------------------------------------------------------------------------------------
 
 
-def remove_sky(scene, ctl):
-    """Back to the scene's own world. The strength of block lights can still be changed."""
-    _remove_sun_and_moon(ctl)
+def has_day(ctl):
+    """Nether and End have a sky, but no sun and no time of day."""
+    return not ctl or ctl.get("mc_kind", "overworld") == "overworld"
+
+
+def switch(scene, style="", shadows=False, sky_on=False):
+    """Show or hide what the imports prepared. `style`: light from blocks, "lamps", "painted" or "" for none.
+
+    The scene's own world comes back when the sky goes. Its own lights are never touched.
+    """
+    ctl = control(scene)
+    if not ctl:
+        return
+    for coll in scene.collection.children_recursive:
+        if not coll.get("mc_lamps"):
+            continue
+        for o in coll.objects:
+            fine = o.get("mc_shadows")          # None: from version 0.7.0, which had one set for everything
+            o.hide_viewport = style != "lamps" or fine is not None and fine != shadows
+            o.hide_render = style != "lamps" or fine is False
+    tree = next((g for g in bpy.data.node_groups if g.get("mc_light") == GROUP_VERSION), None)
+    if tree:
+        value = {name: tree.nodes[name].outputs[0] for name in ("On", "Lamps", "Paint", "Glow")}
+        value["On"].default_value = bool(style)
+        value["Lamps"].default_value = style == "lamps"
+        for name, usual, used, expression in (("Paint", 0, style == "painted", "v"), ("Glow", 1, style, "0.3 * min(v, 1)")):
+            value[name].driver_remove("default_value")
+            value[name].default_value = usual
+            if used:
+                drive(value[name], "default_value", ctl, "block_light", expression)
+        for mat in bpy.data.materials:
+            if mat.get("mc_glow"):      # with lamps or paint, the glow itself need not light anything
+                mat.cycles.emission_sampling = "NONE" if style else "AUTO"
     world = ctl.get("mc_world")
-    if scene.world == world:
+    for o in ctl.users_collection[0].objects:
+        if o.get("mc_lamp"):
+            o.hide_viewport = o.hide_render = not (sky_on and world and has_day(ctl))
+    if sky_on and world and scene.world != world:
+        ctl["mc_before"] = scene.world
+        scene.world = world
+    elif not sky_on and world and scene.world == world:
         scene.world = ctl.get("mc_before")
-    for key in ("mc_world", "mc_before", "mc_in_use", "mc_kind"):
-        if key in ctl:
-            del ctl[key]
-    if world:
-        bpy.data.worlds.remove(world)
+    ctl.hide_viewport = not (style or sky_on)
+    ctl.update_tag()
+
+
+def switch_views(context, lamps, sky_on):
+    """Blender's material preview leaves out lights and sky of the scene at first. Show them while ours are on."""
+    for window in context.window_manager.windows:
+        if window.scene != context.scene:
+            continue
+        for area in window.screen.areas:
+            if area.type != "VIEW_3D":
+                continue
+            shading = area.spaces.active.shading
+            if (lamps or sky_on) and area == context.area and shading.type in {"WIREFRAME", "SOLID"}:
+                shading.type = "MATERIAL"
+            if shading.type != "MATERIAL":
+                continue
+            # Remember what we turned on, so that a choice of the user is never turned off.
+            key = f"mc_view_{window.screen.areas[:].index(area)}"
+            ours = set(str(window.screen.get(key, "")).split())
+            for name, on in (("use_scene_lights", lamps or sky_on), ("use_scene_world", sky_on)):
+                if on and not getattr(shading, name):
+                    setattr(shading, name, True)
+                    ours.add(name)
+                elif not on and name in ours:
+                    setattr(shading, name, False)
+                    ours.discard(name)
+            window.screen[key] = " ".join(sorted(ours))
+            area.tag_redraw()
 
 
 # -- time ----------------------------------------------------------------------------------------------------------------------

@@ -36,9 +36,10 @@ class Settings:
     split: bool = True      # one object per 8 x 8 chunks, or a single one
 
     # Only for Blender:
-    lights: str = "lamps"   # light from blocks: real "lamps", "painted" as the game saved it, or "off"
+    block_lights: bool = False  # light from torches, lava and so on
+    light_style: str = "lamps"  # real "lamps", or "painted" as the game saved it
     max_lights: int = 500   # join lamps when there would be more
-    sky: bool = True        # sun, moon and sky
+    sun_and_sky: bool = False
     time: int = -1          # time of day in ticks; -1 means the world's own
 
     def bounds(self):
@@ -60,6 +61,7 @@ class WorldInfo:
     spawn: tuple = (0, 0)       # x, z
     player: tuple = None        # x, z, dimension
     last_played: float = 0.0    # seconds since 1970
+    time: int = 6000            # of the day, in ticks
 
 
 def probe(path):
@@ -75,7 +77,7 @@ def probe(path):
         return WorldInfo(world.path, world.name, world.version, keys, dimension, (x, z),
                          detect.game_dir_of(world.path), (spawn[0], spawn[2]),
                          (player[0], player[2], player[3]) if player else None,
-                         float(world.level.get("LastPlayed") or 0) / 1000)
+                         float(world.level.get("LastPlayed") or 0) / 1000, world.ticks() % 24000)
     finally:
         world.close()
 

@@ -30,6 +30,14 @@ For the Blender side. Minecraft shaders work differently from Blender materials,
 
 Support as many versions as possible, also worlds from before 1.13. Those have block numbers instead of names, so they need a table of the old blocks. Today such a world has to be opened once in a newer version.
 
+## Ideas from Mineways
+
+[Mineways](https://github.com/erich666/Mineways) exports Minecraft worlds to other 3D programs.
+
+- Join neighbouring faces of the same block into larger ones. It makes big areas much lighter, but the soft light and colour at every corner would be lost there.
+- Export as USD, next to OBJ.
+- Every block complete and on its own, for animating them one by one.
+
 ## Website
 
 Put the project on the Vinomakon website.

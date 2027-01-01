@@ -17,7 +17,7 @@ Worlds are only read, never changed.
 - Uses the textures and models of your own installed game, your mods and your resource packs. None of them are included here.
 - Builds what the game draws in code as well: chests, banners with patterns, beds, signs with their text, decorated pots, heads, shulker boxes, bells.
 - Colours grass, leaves and water by biome.
-- Places real lamps for torches, lava, lanterns and all other light sources, and adds a sky with sun, moon and stars that follow Minecraft's time of day.
+- If you want: real lamps for torches, lava, lanterns and all other light sources, and a sky with sun, moon and stars that follow Minecraft's time of day.
 - Finds worlds of the default Minecraft launcher, Prism Launcher and the Modrinth app by itself.
 
 ![The map window](images/map-window.png)
@@ -51,21 +51,27 @@ It is the same in the app and in Blender. Only the orange button differs.
 - **Map:** drag inside the orange frame to move it, drag its edges or corners to resize it, or press "New area" and draw one. Drag next to the frame to move the map, use the wheel or pinch to zoom.
 - **Height, on the right:** drag the two lines. Only what is between them is used.
 - **3D view:** exactly what you will get. Above 200,000 columns or about 3.5 million faces it becomes a simplified ground.
-- **Options and packs:** resource packs and their order, single mods, water, plants and small things, light and sky, texture size, zero point, one or several objects, and the game version. Kept for each world.
+- **Options and packs:** resource packs and their order, single mods, water, small blocks such as plants, light and sky, texture size, zero point, one or several objects, and the game version. Kept for each world.
 
 The settings are kept in `~/Library/Application Support/MC to Blender` (Mac) or `%LOCALAPPDATA%\MC to Blender` (Windows).
 
 ## Light and time of day
 
-An import brings its own light. You find the controls in the panel under **Light and Sky**:
+Light and sky are off at first, so that the view stays fast. Two switches in the panel under **Light and Sky** turn them on and off at any time, also for worlds that are already imported. The rows below a switch are grey while it is off.
+
+**Block Lights** is the light of torches, lava and everything else that glows:
+
+- **Lamps** makes real Blender lights. Neighbouring sources share one, so that a lava lake does not become a thousand lamps. **Most Lamps** is the limit for the next import.
+- **In-Game** uses the light that is saved in the world instead: without shadows, and always as bright as in the game.
+- **Shadows in View** shows the shadows of the lamps in the 3D view as well. Renders always have them, but in the view they make turning slow: with 400 lamps, one picture took 0.36 seconds instead of 0.01 on an M5 Pro. Without them, lamps also shine through walls in the view.
+
+**Sun, Moon, Sky** replaces the world of your scene with Minecraft's sky. Your own world comes back when you switch it off, and your own lights are never changed.
 
 - **Ticks**, the time of day, goes from 0 to 24000 like in the game: 0 is sunrise, 6000 noon, 12000 sunset, 18000 midnight. It starts with the time saved in the world and can have keyframes.
-- **Animate a Full Day** animates one day over the number of frames you choose.
-- **Block Light, Sun and Moon, Sky Light** change the strength of each kind. **Sun Tilt** leans the path of the sun, which goes straight over your head in Minecraft.
+- **Animate Day** animates one day over the frames of your scene.
+- **Sky** and **Sun and Moon** change the strength of each. **Sun Tilt** leans the path of the sun, which goes straight over your head in Minecraft.
 
-"Lamps" makes real Blender lights. Neighbouring sources share one, so that a lava lake does not become a thousand lamps. "Painted" uses the light that is saved in the world instead: fast, without shadows from lamps, and always as bright as in the game. Both work in EEVEE and Cycles.
-
-If your scene already has a world of its own, it stays, and a button in the panel switches to the Minecraft sky. The sky can be removed again, and then your old world returns.
+Both work in EEVEE and Cycles. Imports made with version 0.7.0 need a new import for this.
 
 What matches the game: which blocks give light and how much, the times and colours of the sky, stars, sunrise and sunset, and the moon phase. What does not: lamps have the colour of their block, while the game uses one warm white. Lamps fade like real light, while the game's light gets one level weaker per block. Clouds and weather are missing. In EEVEE, some of the sky's soft light also reaches closed rooms; Cycles does this right.
 
@@ -76,7 +82,7 @@ The light is kept apart from the textures. Every mesh has two attributes that yo
 - `mc_light` (colour, per corner): red is the light from blocks, green the light from the sky, blue the light the block gives off itself. 1 is level 15.
 - `mc_kind` (whole number, per face): what a face belongs to, such as water, leaves or a light source. The list is `KINDS` in `core/mesher.py`.
 
-All glowing materials share one node group, "Minecraft Light", so a change there changes all of them.
+All materials share one node group, "Minecraft Light", so a change there changes all of them.
 
 ## Test worlds
 
