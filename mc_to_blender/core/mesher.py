@@ -128,7 +128,9 @@ class Mesher:
             y = high[1] + 0.15              # its own sides would hide a light inside
         elif low[1] < 0.05 and high[1] < 0.9:
             y = high[1]                     # flames are at the top of torches, candles and campfires
-        return x, y, z
+        # A lamp right on a wall, such as at glow lichen, would make a small glaring spot on it.
+        on_side = (high - low < 0.1) & ((low < 0.1) | (high > 0.9))
+        return tuple(np.where(on_side, 0.5, (x, y, z)).tolist())
 
     def material(self, tex):
         i = self._mat_index.get(tex)

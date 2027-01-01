@@ -37,7 +37,7 @@ class Settings:
 
     # Only for Blender:
     block_lights: bool = False  # light from torches, lava and so on
-    light_style: str = "lamps"  # real "lamps", or "painted" as the game saved it
+    light_style: str = "painted"    # as the game saved it, or real "lamps"
     max_lights: int = 500   # join lamps when there would be more
     sun_and_sky: bool = False
     time: int = -1          # time of day in ticks; -1 means the world's own

@@ -156,10 +156,11 @@ class MCB_Settings(bpy.types.PropertyGroup):
         ("world", "As in Game", "Blender shows Minecraft's own coordinates: X, and Z as minus Y")])
     block_lights: BoolProperty(name="Block Lights", default=False, update=light_changed,
                                description="Torches, lava and other glowing blocks give light. Works for finished imports too")
-    light_style: EnumProperty(name="Style", update=light_changed, items=[
-        ("lamps", "Lamps", "Real lamps that light up the whole scene and cast shadows in renders"),
+    # The numbers are what a .blend keeps, so they stay as they were when Lamps came first.
+    light_style: EnumProperty(name="Style", default="painted", update=light_changed, items=[
         ("painted", "In-Game", "The light that Minecraft saved is painted on the blocks. Fast with any number of torches, "
-                               "but without shadows, and it does not reach other objects")])
+                               "but without shadows, and it does not reach other objects", "NONE", 1),
+        ("lamps", "Lamps", "Real lamps that light up the whole scene and cast shadows in renders", "NONE", 0)])
     lamp_shadows: BoolProperty(name="Shadows in View", default=False, update=light_changed,
                                description="Show the shadows of the lamps in the 3D view too. This makes turning the view "
                                            "slow. Renders always have them")
@@ -282,7 +283,7 @@ def apply_settings(s, new):
     s.center_x, s.center_z, s.size, s.length = new.center_x, new.center_z, x1 - x0, z1 - z0
     s.y_min, s.y_max = new.y_min, new.y_max
     s.jar, s.use_mods, s.fluids, s.small, s.split = new.jar, new.use_mods, new.fluids, new.small, new.split
-    s.light_style = new.light_style if new.light_style in ("lamps", "painted") else "lamps"
+    s.light_style = new.light_style if new.light_style in ("lamps", "painted") else "painted"
     s.block_lights, s.sun_and_sky = new.block_lights, new.sun_and_sky
     s.map_time = max(-1, min(new.time, 23999))
     s.origin = new.origin if new.origin in ("area", "world") else "area"

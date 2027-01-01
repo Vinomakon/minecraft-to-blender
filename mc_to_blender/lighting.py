@@ -222,7 +222,7 @@ def add_lamps(ctl, collection, lamps, place, tags):
                 points.show_instancer_for_render = False
                 lamp = bpy.data.lights.new(label, "POINT")
                 lamp.color = colour
-                lamp.shadow_soft_size = 0.12 if s == 0 else 0.5
+                lamp.shadow_soft_size = (0.12 if level > 7 else 0.35) if s == 0 else 0.5      # weak ones glow softly
                 lamp.use_custom_distance = True         # EEVEE is faster if it knows where a light ends
                 lamp.cutoff_distance = 2 * level + (size if s else 0)
                 # Without this, shadows as fine as a pixel fill up EEVEE's memory after a few lamps.
@@ -303,6 +303,7 @@ def build_world(ctl, kind, base_sky, base_fog, ambient, sun, moon, load):
     if not world:
         world = bpy.data.worlds.new(WORLD)
         world["mc_sky"], world["mc_control"] = True, ctl
+    no_hidden_suns(world)
     if not world.node_tree:
         world.use_nodes = True
     tree = world.node_tree
@@ -420,6 +421,26 @@ def strength_at(h):
     return max(0.0, min(1.0, h / 0.35)) ** 0.7
 
 
+def no_hidden_suns(world):
+    """Stop EEVEE from adding suns of its own for very bright spots in the sky.
+
+    Ours has no such spots. And where a scene has other suns, EEVEE (seen in 5.1) sometimes reads the strength of its
+    own ones from the wrong place, and the whole view turns white until it is set up again.
+    """
+    if hasattr(world, "sun_threshold"):
+        world.sun_threshold = 0
+
+
+def no_glare(obj):
+    """Keep sun and moon from mirroring in water. The picture of them in the sky still does.
+
+    Minecraft's water is perfectly flat. Without perspective all of it is seen from the same angle, so at some times of
+    day the whole surface threw the sun at the viewer at once and the view turned white.
+    """
+    obj.data.specular_factor = 0        # EEVEE
+    obj.visible_glossy = False          # Cycles
+
+
 def add_sun_and_moon(ctl):
     coll = ctl.users_collection[0]
     ticks = sorted({*range(0, sky.DAY + 1, 500), *(t for t in STOPS if t < 23999), 12700, 12786, 12900, 23100, 23215, 23300})
@@ -434,7 +455,8 @@ def add_sun_and_moon(ctl):
         drive(obj, "rotation_euler", ctl, "time", FRACTION, 1, [(t, turn - a) for t, a in sun_curve()])
         lamp, night = obj.data, turn > 0
         lamp.angle = math.radians(1.5)
-        lamp.shadow_maximum_resolution = 0.02
+        no_glare(obj)
+        lamp.shadow_maximum_resolution = 0.05       # finer ones fill up EEVEE's memory above large areas
         strength = [(t, watts * strength_at(-sky.height(t) if night else sky.height(t))) for t in ticks]
         obj["daylight"] = 1.0
         drive(obj, '["daylight"]', ctl, "time", FRACTION, curve=strength)
@@ -514,8 +536,11 @@ def switch(scene, style="", shadows=False, sky_on=False):
             if mat.get("mc_glow"):      # with lamps or paint, the glow itself need not light anything
                 mat.cycles.emission_sampling = "NONE" if style else "AUTO"
     world = ctl.get("mc_world")
+    if world:
+        no_hidden_suns(world)       # also for imports from before 0.7.2
     for o in ctl.users_collection[0].objects:
         if o.get("mc_lamp"):
+            no_glare(o)         # also for imports from before 0.7.2
             o.hide_viewport = o.hide_render = not (sky_on and world and has_day(ctl))
     if sky_on and world and scene.world != world:
         ctl["mc_before"] = scene.world

@@ -19,7 +19,7 @@ from core.job import Settings                                       # noqa: E402
 CHOICE = Settings(world_path="/w", dimension="minecraft:the_nether", center_x=-7, center_z=12, size=5, y_min=-64, y_max=100,
                   jar="/j.jar", game_dir="/g", use_mods=False, packs=[("a", ""), ("b.zip", "/b.zip")], fluids=False,
                   width=37, length=40, small=False, skip_mods=["m.jar"], sharp=False, sharp_size=64, origin="world",
-                  split=False, block_lights=True, light_style="painted", max_lights=9, sun_and_sky=True, time=6000)
+                  split=False, block_lights=True, light_style="lamps", max_lights=9, sun_and_sky=True, time=6000)
 
 # Stands in for the window: answers "show", ends with its input, and does what `mode` says.
 FAKE = """
@@ -77,13 +77,22 @@ class HandOver(unittest.TestCase):
             options = memory.load("/w")
             self.assertEqual(options, dict(memory.DEFAULTS, small=False))
 
+    def test_in_game_light_comes_first(self):
+        self.assertEqual((Settings().light_style, memory.DEFAULTS["light_style"]), ("painted", "painted"))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(memory, "_file", lambda: os.path.join(d, "worlds.json")):
+            # 0.7.1 kept "lamps" in the last choice although nobody had picked it.
+            memory._write({memory.LAST: {"light_style": "lamps", "size": 5}})
+            self.assertEqual(memory.load_last(), {"size": 5})
+            memory.save_last({"light_style": "lamps"})
+            self.assertEqual(memory.load_last()["light_style"], "lamps")
+
     def test_the_map_starts_with_the_last_choice(self):
         found = [("a", "", True), ("c", "", True)]
         options = memory.from_settings(dict(memory.DEFAULTS), CHOICE, found, "/auto.jar")
         self.assertEqual((options["fluids"], options["small"], options["origin"], options["split"], options["use_mods"],
                           options["skip_mods"], options["jar"]), (False, False, "world", False, False, ["m.jar"], "/j.jar"))
         self.assertEqual((options["block_lights"], options["light_style"], options["sun_and_sky"], options["time"]),
-                         (True, "painted", True, 6000))
+                         (True, "lamps", True, 6000))
         self.assertEqual(options["packs"], [["c", "", False], ["a", "", True], ["b.zip", "/b.zip", True]])
         same = Settings(packs=[("a", ""), ("c", "")], jar="/auto.jar")
         self.assertEqual(memory.from_settings(dict(memory.DEFAULTS), same, found, "/auto.jar"), memory.DEFAULTS)

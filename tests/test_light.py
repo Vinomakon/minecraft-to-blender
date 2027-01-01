@@ -1,6 +1,7 @@
 """Light sources, the light in saves and Minecraft's day, without Blender."""
 import os
 import sys
+import types
 import unittest
 
 import numpy as np
@@ -75,6 +76,14 @@ class InWorlds(Fixture):
         m.light_up_mods()
         self.assertEqual(m.glow["testmod:block/ruby_block"], 9)
         self.assertNotIn("lava", {x[0] for x in self.run_mesher(fluids=False)[0].lamps(9)})
+
+    def test_lamps_keep_away_from_walls(self):
+        def spot(low, high):
+            quad = types.SimpleNamespace(tex="minecraft:block/glow_lichen", glow=0, verts=[low, high])
+            return Mesher._spot(None, "minecraft:glow_lichen", types.SimpleNamespace(parts=[[(1, [quad])]]))
+        self.assertEqual(spot((0, 0, 0.99), (1, 1, 0.99)), (0.5, 0.5, 0.5))      # on a wall
+        self.assertEqual(spot((0, 0.01, 0), (1, 0.01, 1)), (0.5, 0.5, 0.5))      # on the floor
+        self.assertEqual(spot((0.4, 0, 0.4), (0.6, 0.6, 0.6))[1], 0.6)           # a torch burns at its top
 
     def test_faces_carry_light(self):
         m, mesh = self.run_mesher()

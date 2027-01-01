@@ -194,7 +194,7 @@ class OptionsWindow(QDialog):
 
     def light_page(self):
         self.block_lights = style.Switch("Block lights", False)
-        self.light_style = Choice(("lamps", "Lamps"), ("painted", "In-game"))
+        self.light_style = Choice(("painted", "In-game"), ("lamps", "Lamps"))
         self.sun_and_sky = style.Switch("Sun, moon, sky", False)
         self.time = Choice((-1, "As in the world"), *((t, n) for n, t in TIMES[:4]))
         rows = []
@@ -209,8 +209,8 @@ class OptionsWindow(QDialog):
             rows.append(line)
         return self.page(text_block("Light and sky", "Both can be switched on and off in Blender at any time, without a "
                                     "new import."), 8, self.block_lights,
-                         note("Lamps light up everything in the scene and cast shadows in renders. In-game: the "
-                              "light that Minecraft saved is painted on the blocks, without shadows."), rows[0], 16,
+                         note("In-game: the light that Minecraft saved is painted on the blocks, without shadows. "
+                              "Lamps light up everything in the scene and cast shadows in renders."), rows[0], 16,
                          self.sun_and_sky, note("The time can be changed and animated in Blender."), rows[1], None)
 
     def game_page(self):

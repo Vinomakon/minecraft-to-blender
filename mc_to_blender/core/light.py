@@ -95,7 +95,8 @@ def nibbles(data):
 
 def power(level, count=1):
     """Watts of a lamp. Half the level reaches half as far, as in the game, where many lights also don't add up."""
-    return 0.5 * level * level * count ** 0.3
+    weak = min(1.0, level / 10)         # glow lichen and the like only shimmer
+    return 0.5 * level * level * weak * count ** 0.3
 
 
 def _touching(cells):

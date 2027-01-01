@@ -6,7 +6,7 @@ from core import detect
 
 DEFAULTS = {"fluids": True, "small": True, "sharp": True, "sharp_size": 128, "origin": "area", "split": True,
             "use_mods": True, "skip_mods": [], "jar": "", "packs": None,
-            "block_lights": False, "light_style": "lamps", "sun_and_sky": False, "time": -1}
+            "block_lights": False, "light_style": "painted", "sun_and_sky": False, "time": -1}
 
 
 def _file():
@@ -61,11 +61,15 @@ LAST = "last choice for Blender"        # no path, so it cannot be mistaken for 
 def load_last():
     """What was sent to Blender last, as a dict."""
     last = _all().get(LAST)
-    return last if isinstance(last, dict) else {}
+    if not isinstance(last, dict):
+        return {}
+    if not last.get("in_game_first"):       # from before 0.7.2, when "lamps" was only what everybody began with
+        last.pop("light_style", None)
+    return last
 
 
 def save_last(settings):
-    _write(dict(_all(), **{LAST: settings}))
+    _write(dict(_all(), **{LAST: dict(settings, in_game_first=True)}))
 
 
 def from_settings(options, s, found, auto_jar):

@@ -61,8 +61,8 @@ Light and sky are off at first, so that the view stays fast. Two switches in the
 
 **Block Lights** is the light of torches, lava and everything else that glows:
 
+- **In-Game** is the light that is saved in the world: without shadows, and always as bright as in the game.
 - **Lamps** makes real Blender lights. Neighbouring sources share one, so that a lava lake does not become a thousand lamps. **Most Lamps** is the limit for the next import.
-- **In-Game** uses the light that is saved in the world instead: without shadows, and always as bright as in the game.
 - **Shadows in View** shows the shadows of the lamps in the 3D view as well. Renders always have them, but in the view they make turning slow: with 400 lamps, one picture took 0.36 seconds instead of 0.01 on an M5 Pro. Without them, lamps also shine through walls in the view.
 
 **Sun, Moon, Sky** replaces the world of your scene with Minecraft's sky. Your own world comes back when you switch it off, and your own lights are never changed.
@@ -71,7 +71,7 @@ Light and sky are off at first, so that the view stays fast. Two switches in the
 - **Animate Day** animates one day over the frames of your scene.
 - **Sky** and **Sun and Moon** change the strength of each. **Sun Tilt** leans the path of the sun, which goes straight over your head in Minecraft.
 
-Both work in EEVEE and Cycles. Imports made with version 0.7.0 need a new import for this.
+Both work in EEVEE and Cycles. Imports made with version 0.7.0 need a new import for this. For imports made with 0.7.1, switch **Sun, Moon, Sky** off and on once: this removes a fault that could turn the whole view white.
 
 What matches the game: which blocks give light and how much, the times and colours of the sky, stars, sunrise and sunset, and the moon phase. What does not: lamps have the colour of their block, while the game uses one warm white. Lamps fade like real light, while the game's light gets one level weaker per block. Clouds and weather are missing. In EEVEE, some of the sky's soft light also reaches closed rooms; Cycles does this right.
 
